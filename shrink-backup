@@ -194,6 +194,7 @@ function pause() {
 unset diff_small
 unset ROOT_PATH
 unset BOOT_PATH
+EXTERNAL_DEV=false
 VERSION='1.5-beta'
 INSTALL_METHOD='default'
 PROMPTS=true
@@ -1279,6 +1280,18 @@ function print_confirmation() {
   #echo -e "# ${IWhite}A backup will be created at ${Green}$IMG_FILE $(while [ $x -lt $(( COLS - 31 - $(echo ${IMG_FILE} | wc -m ) )) ]; do echo -n ' '; let x=$x+1; done; echo)${Purple}#"
   #echo -e "# ${IWhite}A backup will be created at: ${Purple}$(printf "%+$(( COLS - 31 ))s" '#')"
 
+  # Recaclulate TUI width to fit subvolumes
+  if [ "$FSTYPE" = 'btrfs' ]; then
+    [ $(echo -n "${LOCAL_NESTED_SUBVOLUMES[@]}" | wc -m) -gt $(( COLS - 1 )) ] && COLS=$(( $(echo -n "${LOCAL_NESTED_SUBVOLUMES[@]}" | wc -m) + 1 ))
+    [ -t 0 ] && [ $(tput cols) -lt "$COLS" ] && COLS=$(tput cols) # tput will fail in webmin hence [ -t 0 ], $COLUMNS could also be used instead of tput
+    BREAK="$(printf "%${COLS}s" | tr ' ' '#')"
+  fi
+
+  # Recalculate TUI if active docker container detected
+  if systemctl is-active -q docker.service && [ $(docker info 2>/dev/null | grep -i running | cut -d ' ' -f 4) -ne 0 ]; then
+    [ "$COLS" -lt 92 ] && COLS=92 && BREAK="$(printf "%${COLS}s" | tr ' ' '#')"
+  fi
+
   # Display information
   echo -e "${Purple}$BREAK"
 
@@ -2235,8 +2248,8 @@ function make_img() {
     echo -e "${White}## ${IWhite}Creating btrfs subvolumes..."
     $SLEEPING
     debug 'INFO' 'Mounting btrfs filesystem and creating btrfs subvolumes'
-    debug 'DEBUG' "Running: mount -o noatime,compress=zstd $IMG_DEV_ROOT_PATH $TMP_DIR"
-    if ! output=$(mount -o noatime,compress=zstd "$IMG_DEV_ROOT_PATH" "$TMP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount -o noatime,compress=zstd $IMG_DEV_ROOT_PATH $TMP_BACKUP_DIR"
+    if ! output=$(mount -o noatime,compress=zstd "$IMG_DEV_ROOT_PATH" "$TMP_BACKUP_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! BTRFS FILESYSTEM MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "BTRFS FILESYSTEM MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -2819,17 +2832,14 @@ fi
 echo -e "${White}## ${IWhite}Scanning filesystem and calculating..."
 
 # Check if separate boot partition exists and set variables accordingly
-if [ "$BOOT_PARTITION" = true ]; then
-  #LOCAL_DEV_BOOT_PATH=$(mount --fake | grep 'boot' | awk '{print $1}')
-  LOCAL_DEV_BOOT_PATH=$(mount --fake | grep "${BOOT_PATH}" | grep 'boot' | awk '{print $1}')
-  #LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
-  LOCAL_DEV_ROOT_PATH=$(mount --fake | grep " ${BOOT_PATH}/ " | awk '{print $1}')
+if [ "$BOOT_PARTITION" = true ] && [ "$EXTERNAL_DEV" = false ]; then
+  LOCAL_DEV_BOOT_PATH=$(mount --fake | grep 'boot' | awk '{print $1}')
+  LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
   debug 'DEBUG' "BOOT_PARTITION=$BOOT_PARTITION | LOCAL_DEV_BOOT_PATH=$LOCAL_DEV_BOOT_PATH | LOCAL_DEV_ROOT_PATH=$LOCAL_DEV_ROOT_PATH"
-else
+elif [ "$EXTERNAL_DEV" = false ]; then
   debug 'INFO' 'No boot partition detected'
   BOOT_PARTITION=false
-  #LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
-  LOCAL_DEV_ROOT_PATH=$(mount --fake | grep " ${BOOT_PATH}/ " | awk '{print $1}')
+  LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
   debug 'DEBUG' "BOOT_PARTITION=$BOOT_PARTITION | LOCAL_DEV_ROOT_PATH=$LOCAL_DEV_ROOT_PATH"
 fi
 
