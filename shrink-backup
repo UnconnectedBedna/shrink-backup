@@ -781,7 +781,7 @@ function looprun() {
   done
   echo -e "${Purple}$BREAK"
   echo -e "${White}## ${Green}Done."
-  echo -e "${White}## ${IWhite}To remove loop, type: ${Green}sudo losetup -d ${LOOP}"
+  echo -e "${White}## ${IWhite}To remove loop, type: ${Green}sudo losetup -d ${LOOP}${NC}"
   debug 'DEBUG' 'Exiting script, exit 2'
   if [ "$DEBUG" = true ]; then
     echo '#####################################################################################' >> "$LOG_FILE"
@@ -832,7 +832,7 @@ function chrootrun() {
     fi
 
     # Remount with flags from fstab
-    fstab=($(grep ' / ' "$TMP_DIR"/etc/fstab))
+    fstab=($(grep -v '^#' | grep ' / ' "$TMP_DIR"/etc/fstab))
     echo -e "${White}## ${IWhite}Remounting img ${Green}root (/) ${IWhite}partition with flags from fstab"
     $SLEEPING
     debug 'INFO' 'Remounting img root partition with flags from fstab'
@@ -848,7 +848,7 @@ function chrootrun() {
     if grep -q 'boot' $TMP_DIR/etc/fstab; then
       (( count -- ))
       debug 'INFO' 'Boot partition found in fstab, mounting img boot partition'
-      fstab=($(grep 'boot' "$TMP_DIR"/etc/fstab))
+      fstab=($(grep -v '^#' | grep 'boot' "$TMP_DIR"/etc/fstab))
       echo -e "${White}## ${IWhite}Mounting img ${Green}${fstab[1]} ${IWhite}from fstab"
       $SLEEPING
       debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[$count]} ${TMP_DIR}${fstab[1]}"
@@ -875,7 +875,7 @@ function chrootrun() {
     fi
 
     # Remount with flags from fstab
-    fstab=($(grep ' / ' "$TMP_DIR"/etc/fstab))
+    fstab=($(grep -v '^#' | grep ' / ' "$TMP_DIR"/etc/fstab))
     echo -e "${White}## ${IWhite}Remounting img ${Green}@ ${IWhite}subvolume with flags from fstab"
     $SLEEPING
     debug 'INFO' 'Remounting img @ subvolume with flags from fstab'
@@ -888,7 +888,7 @@ function chrootrun() {
     fi
 
     # Assumes boot exists and is on first partition
-    fstab=($(grep 'boot' "$TMP_DIR"/etc/fstab))
+    fstab=($(grep -v '^#' | grep 'boot' "$TMP_DIR"/etc/fstab))
     debug 'INFO' 'Mounting img boot partition'
     echo -e "${White}## ${IWhite}Mounting img ${Green}${fstab[1]} ${IWhite}from fstab"
     $SLEEPING
@@ -1324,14 +1324,14 @@ function print_confirmation() {
     printf "# %b%$(( COLS - 39 - $(echo -n ${#LOCAL_TOP_SUBVOLUMES[@]} | wc -m) ))s ${Purple}#\n" "${Green}${#LOCAL_TOP_SUBVOLUMES[@]} ${IWhite}btrfs top volumes will be included"
     printf "# %b%$(( COLS - 33 ))s ${Purple}#\n" "${IWhite}btrfs top volumes to include:"
     #echo -e "${Purple}# ${Green}$(printf "%s\n" "${!LOCAL_TOP_SUBVOLUMES[@]}" | sort | tr '\n' ' ') ${Purple}$(printf "%$(( COLS - 3 - $(echo ${!LOCAL_TOP_SUBVOLUMES[@]} | wc -m ) ))s" '#')"
-    printf "# %b%$(( COLS - 4 - $(echo ${!LOCAL_TOP_SUBVOLUMES[@]} | wc -m) ))s ${Purple}#\n" "${Green}$(printf "%s\n" "${!LOCAL_TOP_SUBVOLUMES[@]}" | sort | tr '\n' ' ')"
+    printf "# %b%$(( COLS - 3 - $(echo ${!LOCAL_TOP_SUBVOLUMES[@]} | wc -m) ))s ${Purple}#\n" "${Green}$(printf "%s\n" "${!LOCAL_TOP_SUBVOLUMES[@]}" | sort | paste -sd ' ')"
 
     echo -e "# $(printf "%$(( COLS - 4 ))s" | tr ' ' '-') #"
     printf "# %b%$(( COLS - 42 - $(echo -n ${#LOCAL_NESTED_SUBVOLUMES[@]} | wc -m) ))s ${Purple}#\n" "${Green}${#LOCAL_NESTED_SUBVOLUMES[@]} ${IWhite}btrfs nested volumes will be included"
     if [[ ${#LOCAL_NESTED_SUBVOLUMES[@]} -ne 0 ]]; then
       printf "# %b%$(( COLS - 36 ))s ${Purple}#\n" "${IWhite}btrfs nested volumes to include:"
       #echo -e "${Purple}# ${Green}$(printf "%s\n" "${!LOCAL_NESTED_SUBVOLUMES[@]}" | sort | tr '\n' ' ') ${Purple}$(printf "%$(( COLS - 3 - $(echo ${!LOCAL_NESTED_SUBVOLUMES[@]} | wc -m ) ))s" '#')"
-      printf "# %b%$(( COLS - 4 - $(echo ${!LOCAL_NESTED_SUBVOLUMES[@]} | wc -m) ))s ${Purple}#\n" "${Green}$(printf "%s\n" "${!LOCAL_NESTED_SUBVOLUMES[@]}" | sort | tr '\n' ' ')"
+      printf "# %b%$(( COLS - 3 - $(echo ${!LOCAL_NESTED_SUBVOLUMES[@]} | wc -m) ))s ${Purple}#\n" "${Green}$(printf "%s\n" "${!LOCAL_NESTED_SUBVOLUMES[@]}" | sort | paste -sd ' ')"
     else
       printf "# %b%$(( COLS - 8 ))s ${Purple}#\n" "${Green}None"
     fi
@@ -1524,7 +1524,7 @@ function do_mount() {
 
   # btrfs
   elif [ "$FSTYPE" = 'btrfs' ]; then
-    fstab=($(grep ' / ' /etc/fstab))
+    fstab=($(grep -v '^#' | grep ' / ' /etc/fstab))
     echo -e "${White}## ${IWhite}Mounting root (${Green}@${IWhite}) subvolume..."
     $SLEEPING
     debug 'INFO' 'Mounting root (@) subvolume from loop'
@@ -1985,11 +1985,11 @@ function do_conversion() {
       cp ${TMP_DIR}${BOOT_PATH}/cmdline.txt ${TMP_DIR}${BOOT_PATH}/cmdline.txt.shrink-backup.bak
 
       # fstab
-      debug 'DEBUG' "Old root line in fstab=$(grep ' / ' "${TMP_DIR}"/etc/fstab)"
+      debug 'DEBUG' "Old root line in fstab=$(grep -v '^#' | grep ' / ' "${TMP_DIR}"/etc/fstab)"
       fstab_options=$(grep ' / ' "${TMP_DIR}"/etc/fstab | awk '{print $4}')
       debug 'DEBUG' "Running: sed -i -e \"/${LOCAL_ROOT_PARTUUID}/s/ext4/f2fs/\" -e \"/${LOCAL_ROOT_PARTUUID}/s/${fstab_options}/${fstab_options},discard/\" ${TMP_DIR}/etc/fstab"
       sed -i -e "/${LOCAL_ROOT_PARTUUID}/s/ext4/f2fs/" -e "/$LOCAL_ROOT_PARTUUID/s/${fstab_options}/${fstab_options},discard/" ${TMP_DIR}/etc/fstab
-      debug 'DEBUG' "New root line in fstab=$(grep ' / ' "${TMP_DIR}"/etc/fstab)"
+      debug 'DEBUG' "New root line in fstab=$(grep -v '^#' | grep ' / ' "${TMP_DIR}"/etc/fstab)"
 
       # cmdline.txt
       debug 'INFO' "Old line in cmdline.txt: $(grep 'console' "${TMP_DIR}${BOOT_PATH}"/cmdline.txt)"
@@ -2756,16 +2756,16 @@ fi
 typeset -i ADDED_SPACE
 
 # If boot exists in fstab, set BOOT_PATH and make sure boot is mounted
-if grep -q 'boot' /etc/fstab; then
+if grep -v '^#' | grep -q 'boot' /etc/fstab; then
   debug 'INFO' 'Separate boot partition detected'
   BOOT_PARTITION=true
-  BOOT_PATH=$(grep 'boot' /etc/fstab | awk '{print $2}') # Also used in cleanup function and for lockfile
+  BOOT_PATH=$(grep -v '^#' | grep 'boot' /etc/fstab | awk '{print $2}') # Also used in cleanup function and for lockfile
   debug 'DEBUG' "BOOT_PATH=$BOOT_PATH"
   if ! mount --fake | grep -q "$BOOT_PATH"; then
     debug 'WARNING' 'Boot found in fstab but partition not mounted'
     echo -e "${Red}!! Boot found in fstab but partition not mounted..."
     $SLEEPING
-    fstab=($(grep 'boot' /etc/fstab))
+    fstab=($(grep -v '^#' | grep 'boot' /etc/fstab))
     if [ "$PROMPTS" = true ]; then
       while true; do
         if [ "$COLORS" = true ]; then
