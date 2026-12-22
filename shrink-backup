@@ -4,8 +4,9 @@
 # Version 1.5-beta
 # Backup tool for creating and updating .img files (with autoexpansion function) on various linux operating systems
 #
-#    Copyright (c) 2024-present, Marcus Johansson
+#    Copyright (c) 2024-present, UnconnectedBedna
 #    https://github.com/UnconnectedBedna/shrink-backup
+#    shrink-backup@proton.me
 #    All rights reserved.
 #
 #    This source code is licensed under the BSD-style license found in the
@@ -15,8 +16,7 @@
 
 
 function debug() {
-  local log_level="$1"
-  local log_message="$2"
+  local log_level="$1" log_message="$2"
   if [ "$DEBUG" = true ]; then
     if [ "$log_level" = 'BREAK' ]; then
       echo '-------------------------------------------------------------------------------------' >> "$LOG_FILE"
@@ -46,7 +46,7 @@ function cleanup() {
   # exit 4 = aborted by user
   # exit 5 = rsync error
   # exit 10 = stopped by user (ctrl+c)
-  local exit_code="$?"
+  local exit_code="$?" path
 
   # Kill tail operation hindering unmounting of boot partition & delete lock file
   if [ -n "$TAIL_PID" ]; then
@@ -71,17 +71,17 @@ function cleanup() {
     echo -e "${White}## ${IWhite}Please stand by..."
 
     # Unmount img boot
-    if [ -n "$BOOT_PATH" ] && [ -n "$TMP_BACKUP_DIR" ] && grep -qs "${TMP_BACKUP_DIR}${BOOT_PATH} " /proc/mounts; then
+    if [ -n "$BOOT_PATH" ] && [ -n "$TMP_IMG_DIR" ] && grep -qs "${TMP_IMG_DIR}${BOOT_PATH} " /proc/mounts; then
       # Loop until the mount point is not busy
       while true; do
         # Check if the mount point is busy
-        if ! umount "${TMP_BACKUP_DIR}${BOOT_PATH}" && grep -qs "${TMP_BACKUP_DIR}${BOOT_PATH} " /proc/mounts; then
+        if ! umount "${TMP_IMG_DIR}${BOOT_PATH}" && grep -qs "${TMP_IMG_DIR}${BOOT_PATH} " /proc/mounts; then
           # If it is, sleep for 5 seconds and try again
-          echo -e "${Yellow}!! ${Green}${TMP_BACKUP_DIR}${BOOT_PATH} ${Yellow}is busy, retrying in 5 seconds..."
-          debug 'DEBUG' "${TMP_BACKUP_DIR}${BOOT_PATH} is busy, retrying in 5 seconds"
+          echo -e "${Yellow}!! ${Green}${TMP_IMG_DIR}${BOOT_PATH} ${Yellow}is busy, retrying in 5 seconds..."
+          debug 'DEBUG' "${TMP_IMG_DIR}${BOOT_PATH} is busy, retrying in 5 seconds"
           sleep 5
         else
-          debug 'DEBUG' "Unmounting boot partition in cleanup function: umount ${TMP_BACKUP_DIR}${BOOT_PATH}"
+          debug 'DEBUG' "Unmounting boot partition in cleanup function: umount ${TMP_IMG_DIR}${BOOT_PATH}"
           break
         fi
       done
@@ -94,11 +94,11 @@ function cleanup() {
         if grep -q "$subvol" /etc/fstab && [[ "$subvol" != '@' ]]; then
           #path=$(cat /etc/fstab | grep "$subvol" | awk '{print $2}')
           path=$(grep "$subvol" /etc/fstab | awk '{print $2}')
-          if [ -n "$TMP_DIR" ] && grep -qs "${TMP_DIR}${path} " /proc/mounts; then
+          if [ -n "$TMP_DIR" ] && grep -qs "${TMP_IMG_DIR}${path} " /proc/mounts; then
             while true; do
-              if ! umount "${TMP_DIR}${path}" && grep -qs "${TMP_DIR}${path} " /proc/mounts; then
-                echo -e "${Yellow}!! ${Green}${TMP_DIR}${path} ${Yellow}is busy, retrying in 5 seconds..."
-                debug 'DEBUG' "${TMP_DIR}${path} is busy, retrying in 5 seconds"
+              if ! umount "${TMP_DIR}${path}" && grep -qs "${TMP_IMG_DIR}${path} " /proc/mounts; then
+                echo -e "${Yellow}!! ${Green}${TMP_IMG_DIR}${path} ${Yellow}is busy, retrying in 5 seconds..."
+                debug 'DEBUG' "${TMP_IMG_DIR}${path} is busy, retrying in 5 seconds"
                 sleep 5
               else
                 debug 'DEBUG' "Unmounting subvolume $subvol in cleanup function: umount ${TMP_DIR}${path}"
@@ -110,14 +110,14 @@ function cleanup() {
       done
 
       # Root subvolume
-      if [ -n "$TMP_DIR" ] && grep -qs "${TMP_DIR} " /proc/mounts; then
+      if [ -n "$TMP_IMG_DIR" ] && grep -qs "${TMP_IMG_DIR} " /proc/mounts; then
         while true; do
-          if ! umount "${TMP_DIR}" && grep -qs "${TMP_DIR} " /proc/mounts; then
-            echo -e "${Yellow}!! ${Green}${TMP_DIR} ${Yellow}is busy, retrying in 5 seconds..."
-            debug 'DEBUG' "${TMP_DIR} is busy, retrying in 5 seconds"
+          if ! umount "${TMP_IMG_DIR}" && grep -qs "${TMP_IMG_DIR} " /proc/mounts; then
+            echo -e "${Yellow}!! ${Green}${TMP_IMG_DIR} ${Yellow}is busy, retrying in 5 seconds..."
+            debug 'DEBUG' "${TMP_IMG_DIR} is busy, retrying in 5 seconds"
             sleep 5
           else
-            debug 'DEBUG' "Unmounting root subvolume (@) in cleanup function: umount ${TMP_DIR}"
+            debug 'DEBUG' "Unmounting root subvolume (@) in cleanup function: umount ${TMP_IMG_DIR}"
             break
           fi
         done
@@ -126,14 +126,14 @@ function cleanup() {
     # All other filesystems
     else
       # Unmount img root
-      if [ -n "$TMP_BACKUP_DIR" ] && grep -qs "$TMP_BACKUP_DIR " /proc/mounts; then
+      if [ -n "$TMP_IMG_DIR" ] && grep -qs "$TMP_IMG_DIR " /proc/mounts; then
         while true; do
-          if ! umount "${TMP_BACKUP_DIR}" && grep -qs "$TMP_BACKUP_DIR " /proc/mounts; then
-            echo -e "${Yellow}!! ${Green}${TMP_BACKUP_DIR} ${Yellow}is busy, retrying in 5 seconds..."
-            debug 'DEBUG' "${TMP_BACKUP_DIR} is busy, retrying in 5 seconds"
+          if ! umount "${TMP_IMG_DIR}" && grep -qs "$TMP_IMG_DIR " /proc/mounts; then
+            echo -e "${Yellow}!! ${Green}${TMP_IMG_DIR} ${Yellow}is busy, retrying in 5 seconds..."
+            debug 'DEBUG' "${TMP_IMG_DIR} is busy, retrying in 5 seconds"
             sleep 5
           else
-            debug 'DEBUG' "Unmounting root partition in cleanup function: umount ${TMP_BACKUP_DIR}"
+            debug 'DEBUG' "Unmounting root partition in cleanup function: umount ${TMP_IMG_DIR}"
             break
           fi
         done
@@ -154,16 +154,16 @@ function cleanup() {
       done
     fi
 
-    # Remove temp directory
-    if [ -d "$TMP_BACKUP_DIR" ]; then
-      debug 'DEBUG' "Removing temp directory in cleanup function: rm -rf $TMP_BACKUP_DIR"
-      rm -rf "$TMP_BACKUP_DIR"
+    # Remove img temp directory
+    if [ -d "$TMP_IMG_DIR" ]; then
+      debug 'DEBUG' "Removing temp directory in cleanup function: rm -rf $TMP_IMG_DIR"
+      rm -rf "$TMP_IMG_DIR"
     fi
 
-    # Remove temp file
-    if [ -f "$tmp_file" ]; then
-      debug 'DEBUG' "Removing temp file in cleanup function: rm $tmp_file"
-      rm "$tmp_file"
+    # Remove rsync temp file
+    if [ -f "$TMP_RSYNC_FILE" ]; then
+      debug 'DEBUG' "Removing temp file in cleanup function: rm $TMP_RSYNC_FILE"
+      rm "$TMP_RSYNC_FILE"
     fi
 
     echo -e "${White}## ${Green}Done."
@@ -194,7 +194,6 @@ function pause() {
 unset diff_small
 unset ROOT_PATH
 unset BOOT_PATH
-EXTERNAL_DEV=false
 VERSION='1.5-beta'
 INSTALL_METHOD='default'
 PROMPTS=true
@@ -321,6 +320,7 @@ ${Green}sudo $(basename "$0") -Ua /path/to/backup.img ${White}(update img backup
 ${Green}sudo $(basename "$0") -U /path/to/backup.img 1024 ${White}(update img backup, expand img root partition with 1024MiB)
 ${Green}sudo $(basename "$0") -Ua --fix /path/to/backup.img ${White}(update img backup, automatically resize img root partition if needed, delete removed files on img before copy)
 ${Green}sudo $(basename "$0") -l --loop /path/to/backup.img 1024 ${White}(write to log file, expand IMG FILE (not partition) by 1024MiB, loop then exit script)
+${Green}Requires bash version >= 4.0${NC}
 EOM
   echo -e "$help"
   exit 2
@@ -796,6 +796,8 @@ exit 2
 
 function chrootrun() {
 
+  local fstab output subvol
+
   check_updates
   check_dependencies
   do_loop
@@ -810,13 +812,13 @@ function chrootrun() {
   debug 'DEBUG' "LSBLK_PARTITIONS=($(echo ${LSBLK_PARTITIONS[@]}))"
 
   # Check for temp directory and create if needed
-  if ! [ -d "$TMP_BACKUP_DIR" ]; then
+  if ! [ -d "$TMP_IMG_DIR" ]; then
     echo -e "${White}## ${IWhite}Creating temp directory..."
     $SLEEPING
     debug 'INFO' 'Creating temp directory'
     debug 'DEBUG' "Running: mktemp -d -t chroot-XXX"
-    TMP_BACKUP_DIR=$(mktemp -d -t chroot-XXX)
-    debug 'DEBUG' "TMP_BACKUP_DIR=$TMP_BACKUP_DIR"
+    TMP_IMG_DIR=$(mktemp -d -t chroot-XXX)
+    debug 'DEBUG' "TMP_IMG_DIR=$TMP_IMG_DIR"
   fi
 
   # ext4 or f2fs
@@ -826,8 +828,8 @@ function chrootrun() {
     echo -e "${White}## ${IWhite}Mounting img ${Green}root (/) ${IWhite}partition"
     $SLEEPING
     debug 'INFO' 'Mounting img root partition'
-    debug 'DEBUG' "Running: mount ${LSBLK_PARTITIONS[$count]} $TMP_BACKUP_DIR"
-    if ! output=$(mount "${LSBLK_PARTITIONS[$count]}" "$TMP_BACKUP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount ${LSBLK_PARTITIONS[$count]} $TMP_IMG_DIR"
+    if ! output=$(mount "${LSBLK_PARTITIONS[$count]}" "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! IMG ROOT MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "IMG ROOT MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -835,12 +837,12 @@ function chrootrun() {
     fi
 
     # Remount with flags from fstab
-    fstab=($(grep -v '^#' "$TMP_BACKUP_DIR"/etc/fstab | grep ' / '))
+    fstab=($(grep -v '^#' "$TMP_IMG_DIR"/etc/fstab | grep ' / '))
     echo -e "${White}## ${IWhite}Remounting img ${Green}root (/) ${IWhite}partition with flags from fstab"
     $SLEEPING
     debug 'INFO' 'Remounting img root partition with flags from fstab'
-    debug 'DEBUG' "Running: mount -o remount,${fstab[3]} $TMP_BACKUP_DIR"
-    if ! output=$(mount -o remount,${fstab[3]} "$TMP_BACKUP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount -o remount,${fstab[3]} $TMP_IMG_DIR"
+    if ! output=$(mount -o remount,${fstab[3]} "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! REMOUNTING IMG ROOT PARTITION FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "REMOUNTING IMG ROOT PARTITION FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -848,14 +850,14 @@ function chrootrun() {
     fi
 
     # Mount boot if exists
-    if grep -v '^#' $TMP_BACKUP_DIR/etc/fstab | grep -q 'boot'; then
+    if grep -v '^#' $TMP_IMG_DIR/etc/fstab | grep -q 'boot'; then
       (( count -- ))
       debug 'INFO' 'Boot partition found in fstab, mounting img boot partition'
-      fstab=($(grep -v '^#' "$TMP_BACKUP_DIR"/etc/fstab | grep 'boot'))
+      fstab=($(grep -v '^#' "$TMP_IMG_DIR"/etc/fstab | grep 'boot'))
       echo -e "${White}## ${IWhite}Mounting img ${Green}${fstab[1]} ${IWhite}from fstab"
       $SLEEPING
-      debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[$count]} ${TMP_BACKUP_DIR}${fstab[1]}"
-      if ! output=$(mount -o "${fstab[3]}" "${LSBLK_PARTITIONS[$count]}" "${TMP_BACKUP_DIR}${fstab[1]}" 2>&1); then
+      debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[$count]} ${TMP_IMG_DIR}${fstab[1]}"
+      if ! output=$(mount -o "${fstab[3]}" "${LSBLK_PARTITIONS[$count]}" "${TMP_IMG_DIR}${fstab[1]}" 2>&1); then
         echo -e "${Yellow}$output\n${Red}!! IMG BOOT MOUNT FAILED!!!"
         debug 'BREAK'
         debug 'ERROR' "IMG BOOT MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -869,8 +871,8 @@ function chrootrun() {
     echo -e "${White}## ${IWhite}Mounting img ${Green}@ ${IWhite}subvolume"
     $SLEEPING
     debug 'INFO' 'Mounting img @ subvolume'
-    debug 'DEBUG' "Running: mount -o subvol=@ ${LSBLK_PARTITIONS[2]} $TMP_BACKUP_DIR"
-    if ! output=$(mount -o subvol=@ "${LSBLK_PARTITIONS[2]}" "$TMP_BACKUP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount -o subvol=@ ${LSBLK_PARTITIONS[2]} $TMP_IMG_DIR"
+    if ! output=$(mount -o subvol=@ "${LSBLK_PARTITIONS[2]}" "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! IMG ROOT SUBVOLUME (@) MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "IMG ROOT SUBVOLUME (@) MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -878,12 +880,12 @@ function chrootrun() {
     fi
 
     # Remount with flags from fstab
-    fstab=($(grep -v '^#' "$TMP_BACKUP_DIR"/etc/fstab | grep ' / '))
+    fstab=($(grep -v '^#' "$TMP_IMG_DIR"/etc/fstab | grep ' / '))
     echo -e "${White}## ${IWhite}Remounting img ${Green}@ ${IWhite}subvolume with flags from fstab"
     $SLEEPING
     debug 'INFO' 'Remounting img @ subvolume with flags from fstab'
-    debug 'DEBUG' "Running: mount -o remount,${fstab[3]} $TMP_BACKUP_DIR"
-    if ! output=$(mount -o remount,${fstab[3]} "$TMP_BACKUP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount -o remount,${fstab[3]} $TMP_IMG_DIR"
+    if ! output=$(mount -o remount,${fstab[3]} "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! REMOUNTING IMG ROOT SUBVOLUME (@) FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "REMOUNTING IMG ROOT SUBVOLUME (@) FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -891,12 +893,12 @@ function chrootrun() {
     fi
 
     # Assumes boot exists and is on first partition
-    fstab=($(grep -v '^#' "$TMP_BACKUP_DIR"/etc/fstab | grep 'boot'))
+    fstab=($(grep -v '^#' "$TMP_IMG_DIR"/etc/fstab | grep 'boot'))
     debug 'INFO' 'Mounting img boot partition'
     echo -e "${White}## ${IWhite}Mounting img ${Green}${fstab[1]} ${IWhite}from fstab"
     $SLEEPING
-    debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[1]} ${TMP_BACKUP_DIR}${fstab[1]}"
-    if ! output=$(mount -o "${fstab[3]}" "${LSBLK_PARTITIONS[1]}" "${TMP_BACKUP_DIR}${fstab[1]}" 2>&1); then
+    debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[1]} ${TMP_IMG_DIR}${fstab[1]}"
+    if ! output=$(mount -o "${fstab[3]}" "${LSBLK_PARTITIONS[1]}" "${TMP_IMG_DIR}${fstab[1]}" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! IMG BOOT MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "IMG BOOT MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -904,14 +906,14 @@ function chrootrun() {
     fi
 
     # Filter out @ and subvolumes not in fstab
-    IMG_SUBVOLUMES=($(btrfs subvol list $TMP_BACKUP_DIR | awk '{print $9}'))
+    IMG_SUBVOLUMES=($(btrfs subvol list $TMP_IMG_DIR | awk '{print $9}'))
     echo -e "${White}## ${IWhite}Subvolumes found on img ${Green}${IMG_SUBVOLUMES[@]}"
     echo -e "${White}## ${IWhite}Filtering out subvolumes not present in fstab"
     $SLEEPING
     debug 'INFO' 'Filtering out @ and subvolumes not in fstab'
     debug 'DEBUG' "Subvolumes before filtering: $(echo ${IMG_SUBVOLUMES[@]})"
     for i in ${!IMG_SUBVOLUMES[@]}; do
-      if ! $(grep -q ${IMG_SUBVOLUMES[i]} $TMP_BACKUP_DIR/etc/fstab) || [ $(echo ${IMG_SUBVOLUMES[i]}) = '@' ]; then
+      if ! $(grep -q ${IMG_SUBVOLUMES[i]} $TMP_IMG_DIR/etc/fstab) || [ $(echo ${IMG_SUBVOLUMES[i]}) = '@' ]; then
       unset IMG_SUBVOLUMES[i]
       fi
     done
@@ -921,11 +923,11 @@ function chrootrun() {
     # Mount remaining subvolumes
     debug 'INFO' 'Mounting remaining subvolumes'
     for subvol in ${IMG_SUBVOLUMES[@]}; do
-      fstab=($(grep "$subvol" "$TMP_BACKUP_DIR"/etc/fstab))
+      fstab=($(grep "$subvol" "$TMP_IMG_DIR"/etc/fstab))
       echo -e "${White}## ${IWhite}Mounting img ${Green}${fstab[1]} ${IWhite}from fstab"
       $SLEEPING
-      debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[2]} ${TMP_BACKUP_DIR}${fstab[1]}"
-      if ! output=$(mount -o "${fstab[3]}" "${LSBLK_PARTITIONS[2]}" "${TMP_BACKUP_DIR}${fstab[1]}" 2>&1); then
+      debug 'DEBUG' "Running: mount -o ${fstab[3]} ${LSBLK_PARTITIONS[2]} ${TMP_IMG_DIR}${fstab[1]}"
+      if ! output=$(mount -o "${fstab[3]}" "${LSBLK_PARTITIONS[2]}" "${TMP_IMG_DIR}${fstab[1]}" 2>&1); then
         echo -e "${Yellow}$output\n${Red}!! SUBVOLUME MOUNT FAILED!!!"
         debug 'BREAK'
         debug 'ERROR' "IMG SUBVOLUME MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -938,11 +940,11 @@ function chrootrun() {
   echo -e "${White}## ${IWhite}Running systemd-nspawn, type ${Green}exit ${IWhite}when done to exit chroot environment"
   echo -e "${White}## ${Yellow}YOU ARE RUNNING AS ROOT!!!${NC}"
   if systemctl is-active -q systemd-resolved.service; then
-    debug 'DEBUG' "systemd-resolved.service is active, running: systemd-nspawn --resolv-conf=replace-stub -D $TMP_BACKUP_DIR bin/bash"
-    systemd-nspawn --resolv-conf=replace-stub -D "$TMP_BACKUP_DIR" bin/bash
+    debug 'DEBUG' "systemd-resolved.service is active, running: systemd-nspawn --resolv-conf=replace-stub -D $TMP_IMG_DIR bin/bash"
+    systemd-nspawn --resolv-conf=replace-stub -D "$TMP_IMG_DIR" bin/bash
   else
-    debug 'DEBUG' "systemd-resolved.service is not active, running: systemd-nspawn --resolv-conf=copy-host -D $TMP_BACKUP_DIR bin/bash"
-    systemd-nspawn --resolv-conf=copy-host -D "$TMP_BACKUP_DIR" bin/bash
+    debug 'DEBUG' "systemd-resolved.service is not active, running: systemd-nspawn --resolv-conf=copy-host -D $TMP_IMG_DIR bin/bash"
+    systemd-nspawn --resolv-conf=copy-host -D "$TMP_IMG_DIR" bin/bash
   fi
 exit 0
 }
@@ -1050,7 +1052,7 @@ return 0
 function btrfs_variables() {
 
   debug 'INFO' 'Using btrfs fi us to get required size'
-  declare -a BTRFS_USAGE=($(btrfs fi us -T --raw / | tail -1)) # bytes
+  declare -a BTRFS_USAGE=($(btrfs fi us -T --raw "${ROOT_PATH}"/ | tail -1)) # bytes
   LOCAL_USED_SPACE=$(( BTRFS_USAGE[1] + BTRFS_USAGE[2] + BTRFS_USAGE[3] )) # adding Data single, Metadata single & System single
   debug 'DEBUG' "LOCAL_USED_SPACE=$LOCAL_USED_SPACE"
   if [ "$AUTORESIZE_RUN" = true ]; then
@@ -1225,24 +1227,26 @@ return 0
 # Set default RSYNC_LINE
 function rsync_line() {
 
+  local rsync_paths
+
   IMG_PATH=$(dirname "$IMG_FILE")
   debug 'INFO' 'Creating temp directory'
   debug 'DEBUG' "Running: mktemp -d -t backup-XXX"
-  TMP_BACKUP_DIR=$(mktemp -d -t backup-XXX)
-  debug 'DEBUG' "TMP_BACKUP_DIR=$TMP_BACKUP_DIR"
+  TMP_IMG_DIR=$(mktemp -d -t backup-XXX)
+  debug 'DEBUG' "TMP_IMG_DIR=$TMP_IMG_DIR"
   debug 'INFO' 'Creating temp file to store rsync output'
   debug 'DEBUG' 'Running: mktemp -t rsync-XXX'
-  tmp_file=$(mktemp -t rsync-XXX)
-  debug 'DEBUG' "tmp_file=$tmp_file"
+  TMP_RSYNC_FILE=$(mktemp -t rsync-XXX)
+  debug 'DEBUG' "TMP_RSYNC_FILE=$TMP_RSYNC_FILE"
   if [ "$RSYNC_TTY" = false ]; then
-    RSYNC_PATHS="${ROOT_PATH}/ $TMP_BACKUP_DIR 2>&1 | tee /dev/null > $tmp_file"
+    rsync_paths="${ROOT_PATH}/ $TMP_IMG_DIR 2>&1 | tee /dev/null > $TMP_RSYNC_FILE"
   else
-    RSYNC_PATHS="${ROOT_PATH}/ $TMP_BACKUP_DIR 2>&1 | tee $TTY_AVAILABILITY > $tmp_file"
+    rsync_paths="${ROOT_PATH}/ $TMP_IMG_DIR 2>&1 | tee $TTY_AVAILABILITY > $TMP_RSYNC_FILE"
   fi
-  debug 'DEBUG' "RSYNC_PATHS=$RSYNC_PATHS"
+  debug 'DEBUG' "rsync_paths=$rsync_paths"
 
   if [ "$EXCLUDE_FILE" = true ]; then
-    RSYNC_LINE="rsync -ahvHAX --exclude-from=$EXCLUDE_FILE_LOCATION --exclude={${IMG_PATH}/*,${TMP_BACKUP_DIR},${tmp_file},${BOOT_PATH}/shrink-backup.lock${SUBVOLUME_EXCLUDE_PATHS}} --info=progress2 --stats $RSYNC_DELETE --force --partial --delete-excluded --timeout=30"
+    RSYNC_LINE="rsync -ahvHAX --exclude-from=$EXCLUDE_FILE_LOCATION --exclude={${IMG_PATH}/*,${TMP_IMG_DIR},${TMP_RSYNC_FILE},${BOOT_PATH}/shrink-backup.lock${SUBVOLUME_EXCLUDE_PATHS}} --info=progress2 --stats $RSYNC_DELETE --force --partial --delete-excluded --timeout=30"
   else
     RSYNC_LINE="rsync -ahvHAX --exclude={/lost+found,/proc/*,/sys/*,/dev/*,/tmp/*,/run/*,/mnt/*,/media/*,/var/swap,/snap/*,${IMG_PATH}/*,${BOOT_PATH}/shrink-backup.lock${SUBVOLUME_EXCLUDE_PATHS}} --info=progress2 --stats $RSYNC_DELETE --force --partial --delete-excluded --timeout=30"
   fi
@@ -1262,9 +1266,9 @@ function rsync_line() {
     debug 'DEBUG' "RSYNC_CUSTOM_LINE=$RSYNC_CUSTOM_LINE"
   fi
 
-  # Add RSYNC_PATHS to RSYNC_LINE
-  debug 'INFO' 'Combining RSYNC_LINE & RSYNC_PATHS'
-  RSYNC_LINE="$(echo -e $RSYNC_LINE $RSYNC_PATHS)"
+  # Add rsync_paths to RSYNC_LINE
+  debug 'INFO' 'Combining RSYNC_LINE & rsync_paths'
+  RSYNC_LINE="$(echo -e $RSYNC_LINE $rsync_paths)"
   debug 'DEBUG' "RSYNC_LINE=$RSYNC_LINE"
 return 0
 }
@@ -1273,6 +1277,8 @@ return 0
 
 # Print confirmation window
 function print_confirmation() {
+
+  local print_temp
 
   check_updates
 
@@ -1284,13 +1290,14 @@ function print_confirmation() {
   if [ "$FSTYPE" = 'btrfs' ]; then
     [ $(echo -n "${LOCAL_NESTED_SUBVOLUMES[@]}" | wc -m) -gt $(( COLS - 1 )) ] && COLS=$(( $(echo -n "${LOCAL_NESTED_SUBVOLUMES[@]}" | wc -m) + 1 ))
     [ -t 0 ] && [ $(tput cols) -lt "$COLS" ] && COLS=$(tput cols) # tput will fail in webmin hence [ -t 0 ], $COLUMNS could also be used instead of tput
-    BREAK="$(printf "%${COLS}s" | tr ' ' '#')"
   fi
 
   # Recalculate TUI if active docker container detected
   if systemctl is-active -q docker.service && [ $(docker info 2>/dev/null | grep -i running | cut -d ' ' -f 4) -ne 0 ]; then
-    [ "$COLS" -lt 92 ] && COLS=92 && BREAK="$(printf "%${COLS}s" | tr ' ' '#')"
+    [ "$COLS" -lt 92 ] && COLS=92
   fi
+
+  BREAK="$(printf "%${COLS}s" | tr ' ' '#')"
 
   # Display information
   echo -e "${Purple}$BREAK"
@@ -1522,6 +1529,8 @@ return 0
 # Mount img file
 function do_mount() {
 
+  local fstab subvol output
+
   partprobe "$LOOP"
 
   # ext4 & f2fs
@@ -1529,8 +1538,8 @@ function do_mount() {
     echo -e "${White}## ${IWhite}Mounting img root partition..."
     $SLEEPING
     debug 'INFO' 'Mounting root partition from loop'
-    debug 'DEBUG' "Running: mount $IMG_DEV_ROOT_PATH $TMP_BACKUP_DIR"
-    if ! output=$(mount "$IMG_DEV_ROOT_PATH" "$TMP_BACKUP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount $IMG_DEV_ROOT_PATH $TMP_IMG_DIR"
+    if ! output=$(mount "$IMG_DEV_ROOT_PATH" "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! ROOT MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "ROOT MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -1543,8 +1552,8 @@ function do_mount() {
     echo -e "${White}## ${IWhite}Mounting root (${Green}@${IWhite}) subvolume..."
     $SLEEPING
     debug 'INFO' 'Mounting root (@) subvolume from loop'
-    debug 'DEBUG' "Running: mount -o ${fstab[3]} $IMG_DEV_ROOT_PATH $TMP_DIR"
-    if ! output=$(mount -o "${fstab[3]}" "$IMG_DEV_ROOT_PATH" "$TMP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount -o ${fstab[3]} $IMG_DEV_ROOT_PATH $TMP_IMG_DIR"
+    if ! output=$(mount -o "${fstab[3]}" "$IMG_DEV_ROOT_PATH" "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! ROOT SUBVOLUME MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "ROOT SUBVOLUME MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -1559,12 +1568,12 @@ function do_mount() {
         fstab=($(grep "$subvol" /etc/fstab))
         echo -e "${White}## ${IWhite}Mounting subvolume: ${Green}$subvol"
         $SLEEPING
-        if ! [ -d "${TMP_DIR}${fstab[1]}" ]; then
-          debug 'DEBUG' "Directory for subvol $subvol did not exist, running: mkdir -p ${TMP_DIR}${fstab[1]}"
-          mkdir -p ${TMP_DIR}${fstab[1]}
+        if ! [ -d "${TMP_IMG_DIR}${fstab[1]}" ]; then
+          debug 'DEBUG' "Directory for subvol $subvol did not exist, running: mkdir -p ${TMP_IMG_DIR}${fstab[1]}"
+          mkdir -p ${TMP_IMG_DIR}${fstab[1]}
         fi
-        debug 'DEBUG' "Running: mount -o ${fstab[3]} $IMG_DEV_ROOT_PATH ${TMP_DIR}${fstab[1]}"
-        if ! output=$(mount -o "${fstab[3]}" "$IMG_DEV_ROOT_PATH" "${TMP_DIR}${fstab[1]}" 2>&1); then
+        debug 'DEBUG' "Running: mount -o ${fstab[3]} $IMG_DEV_ROOT_PATH ${TMP_IMG_DIR}${fstab[1]}"
+        if ! output=$(mount -o "${fstab[3]}" "$IMG_DEV_ROOT_PATH" "${TMP_IMG_DIR}${fstab[1]}" 2>&1); then
           echo -e "${Yellow}$output\n${Red}!! SUBVOLUME MOUNT FAILED!!!"
           debug 'BREAK'
           debug 'ERROR' "SUBVOLUME MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -1651,13 +1660,13 @@ function do_mount() {
     echo -e "${White}## ${IWhite}Mounting img boot partition..."
     $SLEEPING
     debug 'INFO' 'Mounting boot inside root'
-    if ! [ -d ${TMP_BACKUP_DIR}${BOOT_PATH} ]; then
+    if ! [ -d ${TMP_IMG_DIR}${BOOT_PATH} ]; then
       debug 'INFO' 'Boot directory did not exist on img'
-      debug 'DEBUG' "Running: mkdir -p ${TMP_BACKUP_DIR}${BOOT_PATH}"
-      mkdir -p ${TMP_BACKUP_DIR}${BOOT_PATH}
+      debug 'DEBUG' "Running: mkdir -p ${TMP_IMG_DIR}${BOOT_PATH}"
+      mkdir -p ${TMP_IMG_DIR}${BOOT_PATH}
     fi
-    debug 'DEBUG' "Running: mount $IMG_DEV_BOOT_PATH ${TMP_BACKUP_DIR}${BOOT_PATH}"
-    if ! output=$(mount "$IMG_DEV_BOOT_PATH" "${TMP_BACKUP_DIR}${BOOT_PATH}" 2>&1); then
+    debug 'DEBUG' "Running: mount $IMG_DEV_BOOT_PATH ${TMP_IMG_DIR}${BOOT_PATH}"
+    if ! output=$(mount "$IMG_DEV_BOOT_PATH" "${TMP_IMG_DIR}${BOOT_PATH}" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! BOOT MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "BOOT MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -1672,15 +1681,15 @@ return 0
 # Check filesystem
 function do_e2fsck() {
 
-  if [ -n "$BOOT_PATH" ] && [ -n "$TMP_BACKUP_DIR" ] && grep -qs "${TMP_BACKUP_DIR}${BOOT_PATH} " /proc/mounts; then
+  if [ -n "$BOOT_PATH" ] && [ -n "$TMP_IMG_DIR" ] && grep -qs "${TMP_IMG_DIR}${BOOT_PATH} " /proc/mounts; then
     debug 'INFO' 'Unmounting boot partition'
-    debug 'DEBUG' "Running: umount ${TMP_BACKUP_DIR}${BOOT_PATH}"
-    umount "${TMP_BACKUP_DIR}${BOOT_PATH}"
+    debug 'DEBUG' "Running: umount ${TMP_IMG_DIR}${BOOT_PATH}"
+    umount "${TMP_IMG_DIR}${BOOT_PATH}"
   fi
-  if [ -n "$TMP_BACKUP_DIR" ] && grep -qs "$TMP_BACKUP_DIR " /proc/mounts; then
+  if [ -n "$TMP_IMG_DIR" ] && grep -qs "$TMP_IMG_DIR " /proc/mounts; then
     debug 'INFO' 'Unmounting root partition'
-    debug 'DEBUG' "Running: umount $TMP_BACKUP_DIR"
-    umount "$TMP_BACKUP_DIR"
+    debug 'DEBUG' "Running: umount $TMP_IMG_DIR"
+    umount "$TMP_IMG_DIR"
   fi
 
   # Final check of filesystem
@@ -1921,7 +1930,7 @@ function do_rsync() {
 
   # Get the exit status of rsync from PIPESTATUS
   if [ "$rsync_status" -ne 0 ] && [ "$rsync_status" -ne 23 ]; then # code 23 = rsync warning: some files vanished before they could be transferred (code 24) at main.c
-    output=$(tail -16 "$tmp_file")
+    output=$(tail -16 "$TMP_RSYNC_FILE")
     echo -e "${Yellow}$output\n${Red}!! RSYNC FAILED!!!"
     debug 'BREAK'
     debug 'ERROR' "RSYNC FAILED:\nPIPESTATUS=${rsync_status}\n$output\n-------------------------------------------------------------------------------------"
@@ -1935,7 +1944,7 @@ function do_rsync() {
 
   echo -e "${White}## ${Green}Rsync done..."
   echo -e "${White}## ${IWhite}Please stand by..."
-  output=$(tail -16 "$tmp_file")
+  output=$(tail -16 "$TMP_RSYNC_FILE")
   debug 'BREAK'
   debug 'DEBUG' "Rsync report:\n$output\n-------------------------------------------------------------------------------------"
   debug 'INFO' 'Rsync done'
@@ -1996,21 +2005,21 @@ function do_conversion() {
 
       # Create backups
       debug 'INFO' 'Backing up fstab & cmdline.txt into fstab.shrink-backup.bak & cmdline.shrink-backup.bak on img'
-      cp ${TMP_BACKUP_DIR}/etc/fstab ${TMP_BACKUP_DIR}/etc/fstab.shrink-backup.bak
-      cp ${TMP_BACKUP_DIR}${BOOT_PATH}/cmdline.txt ${TMP_BACKUP_DIR}${BOOT_PATH}/cmdline.txt.shrink-backup.bak
+      cp ${TMP_IMG_DIR}/etc/fstab ${TMP_IMG_DIR}/etc/fstab.shrink-backup.bak
+      cp ${TMP_IMG_DIR}${BOOT_PATH}/cmdline.txt ${TMP_IMG_DIR}${BOOT_PATH}/cmdline.txt.shrink-backup.bak
 
       # fstab
-      debug 'DEBUG' "Old root line in fstab=$( "${TMP_BACKUP_DIR}"/etc/fstab | grep ' / ')"
-      fstab_options=$(grep -v '^#' "${TMP_BACKUP_DIR}"/etc/fstab | grep ' / ' | awk '{print $4}')
-      debug 'DEBUG' "Running: sed -i -e \"/${LOCAL_ROOT_PARTUUID}/s/ext4/f2fs/\" -e \"/${LOCAL_ROOT_PARTUUID}/s/${fstab_options}/${fstab_options},discard/\" ${TMP_BACKUP_DIR}/etc/fstab"
-      sed -i -e "/${LOCAL_ROOT_PARTUUID}/s/ext4/f2fs/" -e "/$LOCAL_ROOT_PARTUUID/s/${fstab_options}/${fstab_options},discard/" ${TMP_BACKUP_DIR}/etc/fstab
-      debug 'DEBUG' "New root line in fstab=$(grep -v '^#' "${TMP_BACKUP_DIR}"/etc/fstab | grep ' / ')"
+      debug 'DEBUG' "Old root line in fstab=$( "${TMP_IMG_DIR}"/etc/fstab | grep ' / ')"
+      fstab_options=$(grep -v '^#' "${TMP_IMG_DIR}"/etc/fstab | grep ' / ' | awk '{print $4}')
+      debug 'DEBUG' "Running: sed -i -e \"/${LOCAL_ROOT_PARTUUID}/s/ext4/f2fs/\" -e \"/${LOCAL_ROOT_PARTUUID}/s/${fstab_options}/${fstab_options},discard/\" ${TMP_IMG_DIR}/etc/fstab"
+      sed -i -e "/${LOCAL_ROOT_PARTUUID}/s/ext4/f2fs/" -e "/$LOCAL_ROOT_PARTUUID/s/${fstab_options}/${fstab_options},discard/" ${TMP_IMG_DIR}/etc/fstab
+      debug 'DEBUG' "New root line in fstab=$(grep -v '^#' "${TMP_IMG_DIR}"/etc/fstab | grep ' / ')"
 
       # cmdline.txt
-      debug 'INFO' "Old line in cmdline.txt: $(grep 'console' "${TMP_BACKUP_DIR}${BOOT_PATH}"/cmdline.txt)"
-      debug 'DEBUG' "Running: sed -i 's/rootfstype=ext4/rootfstype=f2fs/' ${TMP_BACKUP_DIR}${BOOT_PATH}/cmdline.txt"
-      sed -i 's/rootfstype=ext4/rootfstype=f2fs/' "${TMP_BACKUP_DIR}${BOOT_PATH}"/cmdline.txt
-      debug 'DEBUG' "New line in cmdline.txt: $(grep 'console' "${TMP_BACKUP_DIR}${BOOT_PATH}"/cmdline.txt)"
+      debug 'INFO' "Old line in cmdline.txt: $(grep 'console' "${TMP_IMG_DIR}${BOOT_PATH}"/cmdline.txt)"
+      debug 'DEBUG' "Running: sed -i 's/rootfstype=ext4/rootfstype=f2fs/' ${TMP_IMG_DIR}${BOOT_PATH}/cmdline.txt"
+      sed -i 's/rootfstype=ext4/rootfstype=f2fs/' "${TMP_IMG_DIR}${BOOT_PATH}"/cmdline.txt
+      debug 'DEBUG' "New line in cmdline.txt: $(grep 'console' "${TMP_IMG_DIR}${BOOT_PATH}"/cmdline.txt)"
     fi
   fi
 return 0
@@ -2248,8 +2257,8 @@ function make_img() {
     echo -e "${White}## ${IWhite}Creating btrfs subvolumes..."
     $SLEEPING
     debug 'INFO' 'Mounting btrfs filesystem and creating btrfs subvolumes'
-    debug 'DEBUG' "Running: mount -o noatime,compress=zstd $IMG_DEV_ROOT_PATH $TMP_BACKUP_DIR"
-    if ! output=$(mount -o noatime,compress=zstd "$IMG_DEV_ROOT_PATH" "$TMP_BACKUP_DIR" 2>&1); then
+    debug 'DEBUG' "Running: mount -o noatime,compress=zstd $IMG_DEV_ROOT_PATH $TMP_IMG_DIR"
+    if ! output=$(mount -o noatime,compress=zstd "$IMG_DEV_ROOT_PATH" "$TMP_IMG_DIR" 2>&1); then
       echo -e "${Yellow}$output\n${Red}!! BTRFS FILESYSTEM MOUNT FAILED!!!"
       debug 'BREAK'
       debug 'ERROR' "BTRFS FILESYSTEM MOUNT FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -2257,11 +2266,11 @@ function make_img() {
     fi
 
     # Create top level subvolumes
-    for subvol in "${LOCAL_TOP_SUBVOLUMES[@]}"; do
+    for subvol in "${!LOCAL_TOP_SUBVOLUMES[@]}"; do
       echo -e "${White}## ${IWhite}Creating subvolume: ${Green}$subvol"
       $SLEEPING
-      debug 'DEBUG' "Running: btrfs subvolume create ${TMP_DIR}/${subvol}"
-      if ! output=$(btrfs subvolume create "$TMP_DIR"/"$subvol" 2>&1); then
+      debug 'DEBUG' "Running: btrfs subvolume create ${TMP_IMG_DIR}/${subvol}"
+      if ! output=$(btrfs subvolume create "$TMP_IMG_DIR"/"$subvol" 2>&1); then
         echo -e "${Yellow}$output\n${Red}!! CREATE SUBVOLUME FAILED!!!"
         debug 'BREAK'
         debug 'ERROR' "CREATE SUBVOLUME FAILED:\n$output\n-------------------------------------------------------------------------------------"
@@ -2271,7 +2280,7 @@ function make_img() {
 
     # Nested volumes are created within do_mount function
     debug 'INFO' 'Unmounting btrfs filesystem & running function: do_mount'
-    umount "$TMP_DIR"
+    umount "$TMP_IMG_DIR"
     do_mount
   fi
 
@@ -2400,14 +2409,14 @@ return 0
 
 # Enable autoexpansion for Manjaro
 function autoexpansion_manjaro() {
-  if ! [ -d "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants" ]; then
-    debug 'DEBUG' "Systemd basic.target.wants directory does not exist, running: mkdir ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants"
-    mkdir ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants
+  if ! [ -d "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants" ]; then
+    debug 'DEBUG' "Systemd basic.target.wants directory does not exist, running: mkdir ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants"
+    mkdir ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants
   fi
 
   # Creating autoexpansion systemd unit file expand-fs.service
   debug 'DEBUG' 'Systemd unit expand-fs.service does not exist, creating it'
-  cat << EOF > "${TMP_BACKUP_DIR}/etc/systemd/system/expand-fs.service"
+  cat << EOF > "${TMP_IMG_DIR}/etc/systemd/system/expand-fs.service"
 [Unit]
 Description=Extend root partition and resize ext4 file system
 After=local-fs.target
@@ -2422,9 +2431,9 @@ ExecStop=/bin/bash -c "/usr/bin/rm /etc/systemd/system/basic.target.wants/expand
 WantedBy=basic.target
 EOF
 
-  if ! [ -L "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service" ]; then
-    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/expand-fs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service"
-    ln -s /etc/systemd/system/expand-fs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service
+  if ! [ -L "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service" ]; then
+    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/expand-fs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service"
+    ln -s /etc/systemd/system/expand-fs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service
   fi
 
   echo -e "${White}## ${Green}Manjaro-arm filesystem autoresizing at boot..."
@@ -2437,9 +2446,9 @@ return 0
 
 # Enable autoexpansion for Armbian
 function autoexpansion_armbian() {
-  if ! test -L "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/armbian-resize-filesystem.service"; then
-    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /lib/systemd/system/armbian-resize-filesystem.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/armbian-resize-filesystem.service"
-    ln -s /lib/systemd/system/armbian-resize-filesystem.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/armbian-resize-filesystem.service
+  if ! test -L "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/armbian-resize-filesystem.service"; then
+    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /lib/systemd/system/armbian-resize-filesystem.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/armbian-resize-filesystem.service"
+    ln -s /lib/systemd/system/armbian-resize-filesystem.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/armbian-resize-filesystem.service
   fi
   echo -e "${White}## ${Green}Armbian filesystem autoresizing at boot..."
   debug 'INFO' 'Armbian filesystem autoresizing at boot'
@@ -2451,14 +2460,14 @@ return 0
 
 # Enable autoexpansion for Raspberry pi
 function autoexpansion_rpi() {
-  if ! [ -d "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants" ]; then
-    debug 'DEBUG' "Systemd basic.target.wants directory does not exist, running: mkdir ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants"
-    mkdir ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants
+  if ! [ -d "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants" ]; then
+    debug 'DEBUG' "Systemd basic.target.wants directory does not exist, running: mkdir ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants"
+    mkdir ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants
   fi
 
   # Creating autoexpansion systemd unit file expand-fs.service
   debug 'DEBUG' 'Creating systemd unit expand-fs.service'
-  cat << EOF > "${TMP_BACKUP_DIR}/etc/systemd/system/expand-fs.service"
+  cat << EOF > "${TMP_IMG_DIR}/etc/systemd/system/expand-fs.service"
 [Unit]
 Description=Extend root partition and resize ext4 file system
 After=local-fs.target
@@ -2474,14 +2483,14 @@ WantedBy=basic.target
 EOF
 
   # Enable service by creating symlink
-  if ! [ -L "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service" ]; then
-    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/expand-fs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service"
-    ln -s /etc/systemd/system/expand-fs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service
+  if ! [ -L "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service" ]; then
+    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/expand-fs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service"
+    ln -s /etc/systemd/system/expand-fs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service
   fi
 
   # Creating script for autoexpansion
-  debug 'DEBUG' "Creating expansion script ${TMP_BACKUP_DIR}/expand-fs.sh"
-  cat << EOF2 > "${TMP_BACKUP_DIR}/expand-fs.sh"
+  debug 'DEBUG' "Creating expansion script ${TMP_IMG_DIR}/expand-fs.sh"
+  cat << EOF2 > "${TMP_IMG_DIR}/expand-fs.sh"
 #!/usr/bin/env bash
 LOCAL_DEV_ROOT_PATH=\$(findmnt -n -o SOURCE /)
 LOCAL_DEV_PATH=/dev/\$(lsblk -no pkname "\$LOCAL_DEV_ROOT_PATH")
@@ -2498,7 +2507,7 @@ exit 0
 EOF2
 
   debug 'DEBUG' 'Making expand-fs.sh executable'
-  chmod +x ${TMP_BACKUP_DIR}/expand-fs.sh
+  chmod +x ${TMP_IMG_DIR}/expand-fs.sh
 
   if [ "$OS" = 'dietpi' ]; then
     echo -e "${White}## ${Green}DietPi filesystem autoresizing at boot..."
@@ -2515,14 +2524,14 @@ return 0
 
 # Enable autoexpansion for ArchLinuxArm
 function autoexpansion_arch() {
-  if ! [ -d "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants" ]; then
-    debug 'DEBUG' "Systemd basic.target.wants directory does not exist, running: mkdir ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants"
-    mkdir ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants
+  if ! [ -d "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants" ]; then
+    debug 'DEBUG' "Systemd basic.target.wants directory does not exist, running: mkdir ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants"
+    mkdir ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants
   fi
 
   # Creating autoexpansion systemd unit file expand-fs.service
   debug 'DEBUG' 'Creating systemd unit expand-fs.service'
-  cat << EOF > "${TMP_BACKUP_DIR}/etc/systemd/system/expand-fs.service"
+  cat << EOF > "${TMP_IMG_DIR}/etc/systemd/system/expand-fs.service"
 [Unit]
 Description=Extend root partition and resize ext4 file system
 After=local-fs.target
@@ -2538,14 +2547,14 @@ WantedBy=basic.target
 EOF
 
   # Enable service by creating symlink
-  if ! [ -L "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service" ]; then
-    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/expand-fs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service"
-    ln -s /etc/systemd/system/expand-fs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service
+  if ! [ -L "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service" ]; then
+    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/expand-fs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service"
+    ln -s /etc/systemd/system/expand-fs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/expand-fs.service
   fi
 
   # Creating script for autoexpansion
-  debug 'DEBUG' "Creating expansion script ${TMP_BACKUP_DIR}/expand-fs.sh"
-  cat << "EOF2" > "${TMP_BACKUP_DIR}/expand-fs.sh"
+  debug 'DEBUG' "Creating expansion script ${TMP_IMG_DIR}/expand-fs.sh"
+  cat << "EOF2" > "${TMP_IMG_DIR}/expand-fs.sh"
 #!/usr/bin/env bash
 LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
 LOCAL_DEV_PATH=/dev/$(lsblk -no pkname "$LOCAL_DEV_ROOT_PATH")
@@ -2561,7 +2570,7 @@ exit 0
 EOF2
 
   debug 'DEBUG' 'Making /expand-fs.sh executable'
-  chmod +x ${TMP_BACKUP_DIR}/expand-fs.sh
+  chmod +x ${TMP_IMG_DIR}/expand-fs.sh
 
   echo -e "${White}## ${Green}ArchLinux-arm filesystem autoresizing at boot..."
   debug 'INFO' 'ArchLinux-arm filesystem autoresizing at boot'
@@ -2573,9 +2582,9 @@ return 0
 
 # Enable autoexpansion for Kali-ARM
 function autoexpansion_kali() {
-  if ! test -L "${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/rpi-resizerootfs.service"; then
-    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/rpi-resizerootfs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/rpi-resizerootfs.service"
-    ln -s /etc/systemd/system/rpi-resizerootfs.service ${TMP_BACKUP_DIR}/etc/systemd/system/basic.target.wants/rpi-resizerootfs.service
+  if ! test -L "${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/rpi-resizerootfs.service"; then
+    debug 'DEBUG' "Enabling systemd service by creating symlink: ln -s /etc/systemd/system/rpi-resizerootfs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/rpi-resizerootfs.service"
+    ln -s /etc/systemd/system/rpi-resizerootfs.service ${TMP_IMG_DIR}/etc/systemd/system/basic.target.wants/rpi-resizerootfs.service
   fi
   echo -e "${White}## ${Green}Kali-ARM filesystem autoresizing at boot..."
   debug 'INFO' 'Kali-ARM filesystem autoresizing at boot'
@@ -2832,11 +2841,11 @@ fi
 echo -e "${White}## ${IWhite}Scanning filesystem and calculating..."
 
 # Check if separate boot partition exists and set variables accordingly
-if [ "$BOOT_PARTITION" = true ] && [ "$EXTERNAL_DEV" = false ]; then
+if [ "$BOOT_PARTITION" = true ] && [ -v "$BOOT_PATH" ]; then
   LOCAL_DEV_BOOT_PATH=$(mount --fake | grep 'boot' | awk '{print $1}')
   LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
   debug 'DEBUG' "BOOT_PARTITION=$BOOT_PARTITION | LOCAL_DEV_BOOT_PATH=$LOCAL_DEV_BOOT_PATH | LOCAL_DEV_ROOT_PATH=$LOCAL_DEV_ROOT_PATH"
-elif [ "$EXTERNAL_DEV" = false ]; then
+elif [ -v "$BOOT_PATH" ]; then
   debug 'INFO' 'No boot partition detected'
   BOOT_PARTITION=false
   LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
@@ -2969,12 +2978,12 @@ if [ "$AUTOEXPAND" = true ]; then
     ubuntu|almalinux|almalinux10)
       echo -e "${White}## ${Green}OS using cloud-init detected, ${Yellow}making sure autoexpansion is not disabled in ${Green}/etc/cloud/cloud.cfg..."
       echo -e "${White}## ${Yellow}...and removing file ${Green}/etc/growroot-disabled ${Yellow}(if existing) on img"
-      debug 'INFO' "Making sure autoexpansion is enabled in ${TMP_BACKUP_DIR}/etc/cloud/cloud.cfg and removing file ${TMP_BACKUP_DIR}/etc/growroot-disabled if it exists"
-      sed -i 's/^#.*- growpart/  - growpart/' ${TMP_BACKUP_DIR}/etc/cloud/cloud.cfg
-      sed -i 's/^#.*- resizefs/  - resizefs/' ${TMP_BACKUP_DIR}/etc/cloud/cloud.cfg
-      if [ -f "${TMP_BACKUP_DIR}/etc/growroot-disabled" ]; then
-        debug 'DEBUG' "File exists, running: rm ${TMP_BACKUP_DIR}/etc/growroot-disabled"
-        rm ${TMP_BACKUP_DIR}/etc/growroot-disabled
+      debug 'INFO' "Making sure autoexpansion is enabled in ${TMP_IMG_DIR}/etc/cloud/cloud.cfg and removing file ${TMP_IMG_DIR}/etc/growroot-disabled if it exists"
+      sed -i 's/^#.*- growpart/  - growpart/' ${TMP_IMG_DIR}/etc/cloud/cloud.cfg
+      sed -i 's/^#.*- resizefs/  - resizefs/' ${TMP_IMG_DIR}/etc/cloud/cloud.cfg
+      if [ -f "${TMP_IMG_DIR}/etc/growroot-disabled" ]; then
+        debug 'DEBUG' "File exists, running: rm ${TMP_IMG_DIR}/etc/growroot-disabled"
+        rm ${TMP_IMG_DIR}/etc/growroot-disabled
       fi
       ;;
   esac
@@ -2982,13 +2991,13 @@ if [ "$AUTOEXPAND" = true ]; then
 
 elif [ "$AUTOEXPAND" = false ] && [[ "$OS" =~ (ubuntu|almalinux) ]]; then
   echo -e "${White}## ${Green}OS using cloud-init detected, ${Yellow}making sure autoexpansion is disabled by creating file ${Green}/etc/growroot-disabled on img"
-  debug 'INFO' "OS using cloud-init detected, making sure autoexpansion is disabled by creating file ${TMP_BACKUP_DIR}/etc/growroot-disabled"
-  debug 'DEBUG' "Running: touch ${TMP_BACKUP_DIR}/etc/growroot-disabled"
-  touch ${TMP_BACKUP_DIR}/etc/growroot-disabled
-  # debug 'INFO' "Disable autoexpansion requested & Ubuntu detected, making sure autoexpansion is disabled in ${TMP_BACKUP_DIR}/etc/cloud/cloud.cfg"
+  debug 'INFO' "OS using cloud-init detected, making sure autoexpansion is disabled by creating file ${TMP_IMG_DIR}/etc/growroot-disabled"
+  debug 'DEBUG' "Running: touch ${TMP_IMG_DIR}/etc/growroot-disabled"
+  touch ${TMP_IMG_DIR}/etc/growroot-disabled
+  # debug 'INFO' "Disable autoexpansion requested & Ubuntu detected, making sure autoexpansion is disabled in ${TMP_IMG_DIR}/etc/cloud/cloud.cfg"
   # echo -e "${White}## ${Green}Making sure autoexpansion is disabled in /etc/cloud/cloud.cfg on img"
-  # sed -i 's/^[ ]*- growpart/# - growpart/' ${TMP_BACKUP_DIR}/etc/cloud/cloud.cfg
-  # sed -i 's/^[ ]*- resizefs/# - resizefs/' ${TMP_BACKUP_DIR}/etc/cloud/cloud.cfg
+  # sed -i 's/^[ ]*- growpart/# - growpart/' ${TMP_IMG_DIR}/etc/cloud/cloud.cfg
+  # sed -i 's/^[ ]*- resizefs/# - resizefs/' ${TMP_IMG_DIR}/etc/cloud/cloud.cfg
   $SLEEPING
 fi
 
