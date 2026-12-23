@@ -2841,7 +2841,7 @@ fi
 echo -e "${White}## ${IWhite}Scanning filesystem and calculating..."
 
 # Check if separate boot partition exists and set variables accordingly
-if [ "$BOOT_PARTITION" = true ] && [ -v "$BOOT_PATH" ]; then
+if [ "$BOOT_PARTITION" = true ] && [ ! -v "$BOOT_PATH" ]; then
   LOCAL_DEV_BOOT_PATH=$(mount --fake | grep 'boot' | awk '{print $1}')
   LOCAL_DEV_ROOT_PATH=$(mount --fake | grep ' / ' | awk '{print $1}')
   debug 'DEBUG' "BOOT_PARTITION=$BOOT_PARTITION | LOCAL_DEV_BOOT_PATH=$LOCAL_DEV_BOOT_PATH | LOCAL_DEV_ROOT_PATH=$LOCAL_DEV_ROOT_PATH"
